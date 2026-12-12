@@ -1,0 +1,173 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Ferret 2026.12.2 is a
+    # self-hosted home inventory
+    # (rooms, boxes and things
+    # with photos, receipts,
+    # warranties, maintenance,
+    # stock, QR labels and an
+    # insurance report), packaged
+    # unmodified from the upstream
+    # author's Docker Hub image
+    # ferretproject/ferret:2026.12.2,
+    # version-pinned for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not a
+    # floating tag. One container
+    # with SQLite; no external
+    # database is needed. The
+    # optional upstream apprise
+    # reminder service is not
+    # included. Licence: MIT
+    # (upstream LICENSE bundled
+    # verbatim as
+    # upstream-LICENSE.txt);
+    # Ferret is a project of
+    # Digital Empire.
+    image: ferretproject/ferret:2026.12.2
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Two mounts inside the app
+    # data folder: data/ is /data
+    # (SQLite database, encrypted
+    # uploads and secrets.json)
+    # and backups/ is /backups
+    # (nightly encrypted backups,
+    # kept inside the app data
+    # folder rather than on a
+    # separate share). Privacy:
+    # deleting the app data folder
+    # deletes the database,
+    # uploads, backups and secrets
+    # together. Make a key file
+    # for FILES_KEY in Settings
+    # and keep it off the NAS:
+    # without that key, uploaded
+    # files and backups cannot be
+    # opened.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+      - /Volume1/DockerAppData/__APP_ID__/backups:/backups
+    # Web UI: http://<NAS>:18655/
+    # (8787 inside the container).
+    # No other port is published.
+    # Authentication, verified
+    # live: there is no fixed or
+    # demo account, and open
+    # sign-up is turned off below
+    # (ALLOW_SIGNUP=false). The
+    # first account created at
+    # that address becomes the
+    # server admin, so create it
+    # right after installing,
+    # before anyone else on your
+    # network does; after that,
+    # new accounts join only
+    # through an invitation link
+    # (a second open sign-up is
+    # refused, verified live).
+    # PUBLIC_URL is deliberately
+    # left unset: upstream
+    # supports one-click installs
+    # that cannot know their own
+    # address, and password
+    # sign-in then works from the
+    # local address it is opened
+    # at (the NAS LAN IP or local
+    # hostname, verified live),
+    # while another site's page
+    # and public domain names are
+    # refused. Passkeys, single
+    # sign-on and emailed links
+    # need a public URL, and
+    # phone camera scanning and
+    # push notifications need
+    # HTTPS; this package serves
+    # plain HTTP for a trusted
+    # LAN, so do not publish port
+    # 18655 directly to the
+    # internet and put a TLS
+    # reverse proxy in front for
+    # any wider access.
+    ports:
+      - "18655:8787"
+    # No secret is written in this
+    # file. On first start Ferret
+    # generates AUTH_SECRET,
+    # FILES_KEY and the push keys
+    # itself and keeps them in
+    # data/secrets.json in the app
+    # data folder (mode 600,
+    # verified live; never printed
+    # to the container log).
+    # Third-party API disclosure:
+    # as packaged, Ferret sends
+    # nothing to any third-party
+    # service by default. Barcode
+    # lookup (UPCitemdb), AI model
+    # servers, email/Apprise
+    # reminders, Apple Maps
+    # pictures, YouTube search,
+    # OIDC single sign-on and the
+    # optional lookup services
+    # (US CPSC/FDA recalls, Open
+    # Library, Open Food Facts,
+    # ECB exchange rates,
+    # endoflife.date, Bike Index,
+    # ENERGY STAR, iFixit, NHTSA,
+    # MusicBrainz, TCGdex/Scryfall
+    # and key-based collector
+    # services) are all off unless
+    # the server admin switches
+    # them on or saves a key in
+    # Settings (the startup log
+    # lists them off, verified
+    # live); only then does Ferret
+    # send the barcode, ISBN,
+    # search words or item details
+    # those features need. Push
+    # reminders go through Apple,
+    # Google or Mozilla push
+    # services only to devices
+    # where a signed-in user
+    # turned them on in the
+    # installed app. Pasting a
+    # YouTube link embeds
+    # youtube-nocookie.com in the
+    # browser. There is no
+    # telemetry.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - PORT=8787
+      - DATA_DIR=/data
+      - ALLOW_SIGNUP=false
+      - BACKUP_DIR=/backups
+    # Runs as the image's own
+    # unprivileged node user
+    # (uid 1000), never root. No
+    # privileged mode, no added
+    # capabilities and no docker
+    # socket.
+    user: "1000:1000"
+    # Healthcheck: the upstream
+    # probe (the image's own
+    # HEALTHCHECK), using the node
+    # already in the image;
+    # verified live from the host
+    # (HTTP 200 on /healthz). The
+    # probe only talks to
+    # localhost inside the
+    # container.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+x-app-meta:
+  web:
+    port: 18655
+    protocol: http
